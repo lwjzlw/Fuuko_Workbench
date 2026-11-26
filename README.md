@@ -12,6 +12,13 @@ Windows 上的个人工具入口。电脑里零零散散的本地小工具（这
 - **管理**：扫描文件夹找工作台，或者手动导入一个 `workbench.json`；分类、隐藏、看运行状态、关服务都在这里。
 - **小细节**：浅色、深色或跟随系统；在左上角头像上连点五下，可以改名字和头像。
 
+## 已有的工作台
+
+- **[模型工作台（Model Workbench）](https://github.com/lwjzlw/Fuuko_ModelWorkbench)**：Windows 本机多模型 AI 工作台，把多家 API 与本机 CLI（Claude Code、Codex、Antigravity、Kimi Code、DSH）收进同一窗口，带长期记忆、工作地图与可选手机遥控。下载后可直接启动，详细配置可交给仓库里的 AI 技能自动完成。
+- **[HBR 研究室](https://github.com/lwjzlw/Fuuko_HBR)**：《炽焰天穹》本地工具，用于记 box、导出 box 图、排轴与查 Boss 资料。
+
+把这些工作台放到风子的上一级目录里，在风子点一下扫描就能自动收进来。
+
 ## 开始使用
 
 需要 Python 3.10 以上，不用装任何第三方包。
@@ -20,38 +27,28 @@ Windows 上的个人工具入口。电脑里零零散散的本地小工具（这
 python -B fuuko_app.py
 ```
 
-地址是 `http://127.0.0.1:17800`。构建过窗口程序就用独立窗口打开，没构建就用默认浏览器。
+地址是 `http://127.0.0.1:17800`。构建过独立窗口程序就会在桌面窗口里打开，没构建就自动用默认浏览器。
 
 第一次打开首页是空的，去「管理」里加工作台：
 
-1. 在「扫描目录」填上放工作台的文件夹（每行一个），点「保存并扫描」；
+1. 在「扫描目录」填上放工作台的文件夹（默认会包含风子的上一级目录），点「保存并扫描」；
 2. 或者在「导入说明文件」里粘贴某个工作台的 `workbench.json` 路径。
 
-风子默认会扫描自己的上一级文件夹，所以把工作台和风子放在一起，点一下扫描就全找到了。
-
-个人数据默认放在 `%LOCALAPPDATA%\Fuuko`，想换位置就用 `--data-dir` 或环境变量 `FUUKO_DATA`。
+运行数据默认放在 `%LOCALAPPDATA%\Fuuko`（也可用 `--data-dir` 或环境变量 `FUUKO_DATA` 指定）。
 
 ## 写一个自己的工作台
 
-在工作台根目录放一个 `workbench.json`，写清楚名字、怎么启动、怎么打开就行。格式见 [接入协议](docs/workbench-protocol.md)，[examples/hello](examples/hello/README.md) 是最小的例子。
-
-完整一点的例子可以看 [HBR 研究室](https://github.com/lwjzlw/Fuuko_HBR)。
+在工作台根目录放一个 `workbench.json`，写清楚名字、怎么启动、怎么打开就行。格式见 [接入协议](docs/workbench-protocol.md)，最小示例在 [examples/hello](examples/hello/README.md)，也可以参考 [模型工作台](https://github.com/lwjzlw/Fuuko_ModelWorkbench) 或 [HBR 研究室](https://github.com/lwjzlw/Fuuko_HBR) 的接入写法。
 
 ## 构建独立窗口（可选）
 
-需要 Windows x64、.NET Framework 自带的 C# 编译器和 WebView2 Runtime：
+想要脱离浏览器在独立桌面窗口里使用，只需 Windows x64、系统自带的 .NET Framework 4.8 C# 编译器和 WebView2 Runtime：
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File shared/host/build.ps1
 ```
 
 生成的文件在 `shared/host/bin/`。
-
-## 开发
-
-```powershell
-python -B -m unittest discover -s tests
-```
 
 ## 许可
 
