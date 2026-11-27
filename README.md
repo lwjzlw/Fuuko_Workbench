@@ -53,3 +53,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File shared/host/build.ps1
 ## 许可
 
 代码用 [MIT](LICENSE) 协议开源，第三方组件见 [NOTICE.md](NOTICE.md)。
+
+## 支持项目
+
+如果这个项目帮到了你，欢迎[给风子投喂 🍙](https://afdian.com/a/fuuko)。投喂随意，项目照常开源。
