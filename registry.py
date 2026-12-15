@@ -23,6 +23,7 @@ APPS_DIR = HERE / "apps"
 SCHEMA_VERSION = 1
 HOST_API = 1
 OPEN_MODES = {"tab", "window", "launch"}
+IFRAME_PERMISSIONS = {"microphone", "camera", "display-capture"}
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 DETACHED = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
 _VERSION = re.compile(
@@ -215,6 +216,13 @@ def validate(raw: dict, source: Path, *, data_dir: Path | str | None = None,
         raise ManifestError("tab / window 打开方式需要 url")
     if "launch" in modes and not app["launch"]:
         raise ManifestError("launch 打开方式需要 launch.command")
+    perms = raw.get("permissions")
+    if perms is None:
+        app["permissions"] = []
+    else:
+        if not isinstance(perms, list) or not all(isinstance(p, str) and p in IFRAME_PERMISSIONS for p in perms):
+            raise ManifestError("permissions 须为 microphone / camera / display-capture 组成的数组")
+        app["permissions"] = list(dict.fromkeys(perms))
     app["stop"] = _stop_spec(raw.get("stop"), app, path, command)
     return app
 

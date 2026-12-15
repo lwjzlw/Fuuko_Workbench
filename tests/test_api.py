@@ -105,6 +105,21 @@ class ApiTests(unittest.TestCase):
         self.assertEqual([a["id"] for a in apps], ["demo"])
         self.assertTrue(apps[0]["available"])
         self.assertEqual(apps[0]["version"], "1.0.0")
+        self.assertEqual(apps[0]["permissions"], [])
+
+    def test_tab_permissions_exposed_in_apps_list(self):
+        folder = self.apps_dir / "media-app"
+        folder.mkdir(parents=True, exist_ok=True)
+        path = folder / "workbench.json"
+        path.write_text(json.dumps({
+            "schema_version": 1, "id": "media-app", "name": "媒体测试", "version": "0.1.0",
+            "requires": {"host_api": 1}, "open": ["tab"],
+            "url": {"fixed": "http://127.0.0.1:45678/"},
+            "permissions": ["microphone", "display-capture", "microphone"],
+        }), encoding="utf-8")
+        self.scan()
+        items = {a["id"]: a for a in self.call("/api/apps")[1]["apps"]}
+        self.assertEqual(items["media-app"]["permissions"], ["microphone", "display-capture"])
 
     def test_registry_auth_and_origin(self):
         manifest = self.manifest()

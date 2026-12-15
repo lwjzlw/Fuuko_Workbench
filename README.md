@@ -15,6 +15,7 @@ Windows 上的个人工具入口。电脑里零零散散的本地小工具（这
 ## 已有的工作台
 
 - **[模型工作台（Model Workbench）](https://github.com/lwjzlw/Fuuko_ModelWorkbench)**：Windows 本机多模型 AI 工作台，把多家 API 与本机 CLI（Claude Code、Codex、Antigravity、Kimi Code、DSH）收进同一窗口，带长期记忆、工作地图与可选手机遥控。下载后可直接启动，详细配置可交给仓库里的 AI 技能自动完成。
+- **[会议助手（Meeting Workbench）](https://github.com/lwjzlw/Fuuko_MeetingWorkbench)**　独立的 Windows 录音录屏工具。支持腾讯会议和 Zoom、双语字幕、演示画面识别和带时间戳的纪要。可单独运行，也可在风子工作台 0.5.1 及以上版本的标签页内录制。[下载会议助手](https://github.com/lwjzlw/Fuuko_MeetingWorkbench/releases/latest) · [让 AI 帮你配置](https://github.com/lwjzlw/Fuuko_MeetingWorkbench/blob/main/skills/meeting-setup/SKILL.md)
 - **[HBR 研究室](https://github.com/lwjzlw/Fuuko_HBR)**：《炽焰天穹》本地工具，用于记 box、导出 box 图、排轴与查 Boss 资料。
 
 把这些工具放在与风子工作台同级的目录里，再到「管理」里点「保存并扫描」，就能将它们加到首页。

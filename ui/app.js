@@ -64,14 +64,35 @@ const THEME_ICON = { system: 'monitor', light: 'sun', dark: 'moon' };
 const systemDark = window.matchMedia('(prefers-color-scheme: dark)');
 let themeMode = THEME_ORDER.includes(store.get(THEME_KEY)) ? store.get(THEME_KEY) : 'system';
 
+function currentTheme() {
+  return themeMode === 'dark' || (themeMode === 'system' && systemDark.matches) ? 'dark' : 'light';
+}
+
+function frameOrigin(entry) {
+  try {
+    const u = new URL(entry?.url, window.location.origin);
+    return (u.protocol === 'http:' || u.protocol === 'https:') ? u.origin : '';
+  } catch { return ''; }
+}
+
+function syncTabTheme(entry) {
+  const frame = entry?.panel?.querySelector('iframe');
+  const origin = frameOrigin(entry);
+  if (!frame?.contentWindow || !origin) return;
+  try {
+    frame.contentWindow.postMessage({ type: 'fuuko-theme', theme: currentTheme() }, origin);
+  } catch {}
+}
+
 function applyTheme() {
-  const dark = themeMode === 'dark' || (themeMode === 'system' && systemDark.matches);
+  const dark = currentTheme() === 'dark';
   if (dark) document.documentElement.dataset.theme = 'dark';
   else delete document.documentElement.dataset.theme;
   const next = THEME_ORDER[(THEME_ORDER.indexOf(themeMode) + 1) % THEME_ORDER.length];
   $('theme').replaceChildren(icon(THEME_ICON[themeMode]));
   $('theme').title = `主题：${THEME_LABEL[themeMode]}（点击改为${THEME_LABEL[next]}）`;
   $('theme').setAttribute('aria-label', $('theme').title);
+  for (const entry of openTabs.values()) syncTabTheme(entry);
 }
 function cycleTheme() {
   themeMode = THEME_ORDER[(THEME_ORDER.indexOf(themeMode) + 1) % THEME_ORDER.length];
@@ -180,6 +201,8 @@ function show(id) {
 function loadFrame(entry, url) {
   clearTimeout(entry.timer);
   entry.url = url;
+  entry.busy = false;
+  entry.busyReason = '';
   entry.panel.classList.remove('loaded', 'slow');
   entry.timer = setTimeout(() => entry.panel.classList.add('slow'), 10000);
   entry.panel.querySelector('iframe').src = url;
@@ -197,7 +220,10 @@ function openInTab(app, url) {
     app.has_icon ? el('img', { src: tokenUrl('/api/icon', { id: app.id }), alt: '' }) : icon(categoryIcon(app.category)),
     el('span', { class: 'label' }, app.name),
     el('span', { class: 'close', 'data-close': app.id, title: '关闭页签（Ctrl+W）', 'aria-hidden': 'true' }, icon('close')));
-  const frame = el('iframe', { title: app.name, allow: 'clipboard-read; clipboard-write; autoplay' });
+  const extraPerms = (Array.isArray(app.permissions) ? app.permissions : [])
+    .filter((p) => ['microphone', 'camera', 'display-capture'].includes(p));
+  const allowList = [...new Set(['clipboard-read', 'clipboard-write', 'autoplay', ...extraPerms])];
+  const frame = el('iframe', { title: app.name, allow: allowList.join('; ') });
   const panel = el('section', { id: `panel-${app.id}`, class: 'frame-panel', role: 'tabpanel', 'aria-labelledby': tab.id, hidden: true },
     frame,
     el('div', { class: 'frame-loading', 'aria-live': 'polite' },
@@ -210,8 +236,13 @@ function openInTab(app, url) {
             icon('refresh'), '重新载入'),
           app.open.includes('window') ? el('button', { type: 'button', class: 'btn small subtle', onclick: () => openApp(app, 'window') },
             icon('window'), '改用新窗口') : null))));
-  const entry = { tab, panel, url, app, timer: null };
-  frame.addEventListener('load', () => { clearTimeout(entry.timer); panel.classList.add('loaded'); panel.classList.remove('slow'); });
+  const entry = { tab, panel, url, app, timer: null, busy: false, busyReason: '' };
+  frame.addEventListener('load', () => {
+    clearTimeout(entry.timer);
+    panel.classList.add('loaded');
+    panel.classList.remove('slow');
+    syncTabTheme(entry);
+  });
   $('tablist').append(tab);
   $('panels').append(panel);
   openTabs.set(app.id, entry);
@@ -221,9 +252,18 @@ function openInTab(app, url) {
   if (view === 'manage') renderManageSoon();
 }
 
-function closeTab(id) {
+async function closeTab(id, { force = false } = {}) {
   const entry = openTabs.get(id);
-  if (!entry) return;
+  if (!entry) return false;
+  if (!force && entry.busy) {
+    const ok = await ask(
+      `关闭 ${entry.app.name} 页签？`,
+      entry.busyReason || '正在进行任务，关闭页签会中断当前采集或操作。',
+      '仍然关闭',
+      true,
+    );
+    if (!ok || openTabs.get(id) !== entry) return false;
+  }
   clearTimeout(entry.timer);
   entry.tab.remove();
   entry.panel.remove();
@@ -231,10 +271,15 @@ function closeTab(id) {
   $('open-label').hidden = openTabs.size === 0;
   if (current === id) show('home');
   else if (current === 'home') renderKeepFocus();
+  return true;
 }
 
-function closeAllTabs() {
-  for (const id of [...openTabs.keys()]) closeTab(id);
+async function closeAllTabs() {
+  let closed = 0;
+  for (const id of [...openTabs.keys()]) {
+    if (await closeTab(id)) closed += 1;
+  }
+  return closed;
 }
 
 $('tablist').addEventListener('click', (event) => {
@@ -344,7 +389,7 @@ async function stopApp(app, button, force = false) {
   });
   if (!result) return;
   if (result.stopped) {
-    closeTab(app.id);
+    closeTab(app.id, { force: true });
     toast(result.windows_closed ? `${result.message}，并关掉了 ${result.windows_closed} 个窗口` : result.message);
   } else if (result.needs_force && !force) {
     if (await ask(`强制结束 ${app.name}？`, `${result.message}\n\n强制结束不会等它保存，未完成的任务会中断。`, '强制结束', true)) {
@@ -672,7 +717,8 @@ function paletteCommands() {
     { title: `切换主题（现在：${THEME_LABEL[themeMode]}）`, sub: '操作', iconName: THEME_ICON[themeMode], run: cycleTheme },
     { title: sidebarCollapsed() ? '展开侧栏' : '收起侧栏', sub: '操作', iconName: 'sidebar', run: () => setSidebar(!sidebarCollapsed()) },
   ];
-  if (openTabs.size) cmds.push({ title: `关闭所有标签页（${openTabs.size}）`, sub: '操作', iconName: 'close', run: () => { closeAllTabs(); toast('已关闭所有标签页'); } });
+  if (openTabs.size) cmds.push({ title: `关闭所有标签页（${openTabs.size}）`, sub: '操作', iconName: 'close',
+    run: async () => { await closeAllTabs(); toast(openTabs.size ? '已关闭空闲标签页，忙碌中的页签已保留' : '已关闭所有标签页'); } });
   if (recent.length) cmds.push({ title: '清除最近使用记录', sub: '操作', iconName: 'clock', run: clearRecent });
   return cmds.map((c) => ({ ...c, kind: 'cmd', text: `${c.title} ${c.sub}`.toLowerCase() }));
 }
@@ -959,7 +1005,7 @@ async function chooseManifest(id, source) {
 
 async function unregisterApp(app) {
   if (!(await ask(`取消登记 ${app.name}？`, '移除工作台里的入口，并在后续扫描时跳过此工作台已知的位置。工作台文件和数据会保留；已运行的程序不会停止。', '取消登记'))) return;
-  return registryAction('/api/registry/unregister', { id: app.id }, '已取消登记', () => closeTab(app.id));
+  return registryAction('/api/registry/unregister', { id: app.id }, '已取消登记', () => closeTab(app.id, { force: true }));
 }
 
 async function revealApp(app) {
@@ -980,7 +1026,7 @@ function manageView(query) {
       onkeydown: (e) => { if (e.key === 'Escape' && manageQuery) { e.preventDefault(); manageQuery = ''; renderKeepFocus(); } } }));
   const tools = el('div', { class: 'row' },
     el('button', { type: 'button', class: 'btn small subtle', disabled: openTabs.size === 0, 'data-focus': 'close-tabs',
-      onclick: () => { closeAllTabs(); toast('已关闭所有标签页'); } }, icon('close'), `关闭所有标签页（${openTabs.size}）`),
+      onclick: async () => { await closeAllTabs(); toast(openTabs.size ? '已关闭空闲标签页，忙碌中的页签已保留' : '已关闭所有标签页'); } }, icon('close'), `关闭所有标签页（${openTabs.size}）`),
     el('button', { type: 'button', class: 'btn small subtle', 'data-focus': 'refresh-manage',
       onclick: async () => { await refreshStatus(true); await loadWindows(); toast('已刷新状态'); } }, icon('refresh'), '刷新状态'));
 
@@ -1411,6 +1457,22 @@ setInterval(() => {
   for (const node of document.querySelectorAll('[data-ago]')) node.textContent = ago(Number(node.dataset.ago));
 }, 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshStatus(); });
+
+window.addEventListener('message', (event) => {
+  const data = event.data;
+  if (!data || typeof data !== 'object') return;
+  for (const entry of openTabs.values()) {
+    const frame = entry.panel.querySelector('iframe');
+    if (frame?.contentWindow !== event.source || event.origin !== frameOrigin(entry)) continue;
+    if (data.type === 'fuuko-theme-request') {
+      syncTabTheme(entry);
+    } else if (data.type === 'fuuko-busy') {
+      entry.busy = Boolean(data.busy);
+      entry.busyReason = typeof data.reason === 'string' ? data.reason.slice(0, 120) : '';
+    }
+    break;
+  }
+});
 
 $('offline-retry').addEventListener('click', (e) => busy(e.currentTarget, '正在重试…', () => refreshStatus(true)));
 setupProfile();

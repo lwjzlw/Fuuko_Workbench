@@ -1,6 +1,6 @@
 # 子工作台接入协议
 
-风子 0.5.0 支持说明文件格式 1、宿主接口主版本 1。子工作台独立发布，只需在根目录携带 `workbench.json`；无须调用登记 API 才能被扫描识别。
+风子工作台 0.5.1 支持说明文件格式 1、宿主接口主版本 1。子工作台独立发布，在根目录携带 `workbench.json` 即可被扫描识别。
 
 ## 说明文件
 
@@ -35,6 +35,7 @@
 | `url` | `fixed` 指定本机 HTTP 地址，或 `runtime` 指定运行信息文件 |
 | `health` | `http`、`port`、`runtime`、`process` 四种方式之一；也可省略 |
 | `open` | `tab`、`window`、`launch` 的数组，首项为默认；内嵌和窗口方式需要 URL |
+| `permissions` | 可选的内嵌标签页权限数组，支持 `microphone`、`camera`、`display-capture`，默认空数组 |
 | `stop` | 关闭策略，可省略或设 `false`；旧 runtime/process 检查默认推断 wbkit/close |
 | `repository` | 可选的项目 HTTP(S) 地址，仅记录来源，当前不联网下载或更新 |
 
@@ -63,6 +64,15 @@
 
 Web 工作台在 `tab` 模式下需允许来源 `http://127.0.0.1:17800` 嵌入。独立窗口程序只需提供 `launch`，不必改成 Web 页面。
 
+## 标签页权限与消息
+
+从 0.5.1 起，子工作台可以在说明文件中按需声明浏览器权限，例如 `"permissions": ["microphone", "display-capture"]`。宿主去重后写入对应 iframe 的 `allow` 属性。用户仍需在浏览器或系统中同意设备访问、选择共享范围。使用 0.5.0 或嵌入环境不支持采集时，可选「新窗口打开」。
+
+宿主和子页面可以通过 `postMessage` 交互。端口不同的本机服务属于不同来源。宿主核对发送窗口和标签页的来源，子页面也应核对 `event.source === window.parent` 和宿主来源。
+
+- **主题同步**　加载或切换主题时，宿主向子页面发送 `{type: "fuuko-theme", theme: "light"}`，深色时为 `"dark"`。子页面可以向父窗口发送 `{type: "fuuko-theme-request"}` 请求当前主题。
+- **关闭确认**　采集期间向父窗口发送 `{type: "fuuko-busy", busy: true, reason: "正在录制"}`。用户关闭该标签页或选择关闭所有标签页时，宿主会提示确认。采集和保存结束后发送 `{type: "fuuko-busy", busy: false}`。该提示只覆盖宿主管理的标签页，页面仍应自行处理刷新或浏览器退出。
+
 ## 本地登记 API
 
 接口绑定本机，使用宿主当前会话的 `X-WB-Token`。POST 需要通过同源检查。页面令牌不同于子工作台关闭密钥。所有路径由本机用户配置，接口不提供远程安装能力。
@@ -75,7 +85,7 @@ Web 工作台在 `tab` 模式下需允许来源 `http://127.0.0.1:17800` 嵌入�
 | `POST /api/registry/register` | 额外传 `"replace":true` 可明确选取同 ID 的另一份安装 |
 | `POST /api/registry/unregister` | `{"id":"example-workbench"}`；取消并排除当前路径，不删除文件 |
 | `POST /api/registry/settings` | 部分更新 `scan_roots`、`runtime_paths`、`data_dirs`、`workbench_data_root`，并扫描 |
-| `GET /api/apps` | 首页视图，含 `available`、`error`、`version`、`legacy` 与运行状态 |
+| `GET /api/apps` | 首页视图，含 `available`、`error`、`version`、`legacy`、`permissions` 与运行状态 |
 | `POST /api/open` | `{"id":"example-workbench","mode":"tab"}`；重验清单后启动或返回现有地址 |
 
 每个扫描根目录检查自身及直接子目录。首次发现多个相同 ID 时不自动启用任一份；已有登记遇到另一份相同 ID 时保留原选择并报告冲突。手动导入支持扫描目录以外的位置。

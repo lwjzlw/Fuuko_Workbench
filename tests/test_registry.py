@@ -102,10 +102,19 @@ class ProtocolTests(unittest.TestCase):
                  {"open": ["launch", "magic"]}, {"open": []}, {"order": True}, {"order": "10"},
                  {"name": []}, {"description": {}}, {"icon": False}, {"stop": []}, {"stop": {"type": "close", "process": "x", "allow_force": "false"}},
                  {"stop": {"type": "http", "url": "http://127.0.0.1:1/", "token": []}},
+                 {"permissions": "microphone"}, {"permissions": ["microphone", "geolocation"]},
+                 {"permissions": [123]},
                  {"repository": "https://user:secret@example.com/repo"}]
         for changes in cases:
             with self.subTest(changes=changes), self.assertRaises(registry.ManifestError):
                 registry.validate(manifest(**changes), self.source)
+
+    def test_permissions_default_empty_and_deduplicate(self):
+        self.assertEqual(registry.validate(manifest(), self.source)["permissions"], [])
+        self.assertEqual(
+            registry.validate(manifest(permissions=["microphone", "display-capture", "microphone"]), self.source)["permissions"],
+            ["microphone", "display-capture"],
+        )
 
     def test_local_url_rejects_remote_missing_port_and_credentials(self):
         for value in ("http://remote.test:1/", "https://127.0.0.1:1/", "http://127.0.0.1/",

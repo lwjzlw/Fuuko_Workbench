@@ -24,7 +24,7 @@ from registration import Registry  # noqa: E402
 import control  # noqa: E402
 import layout  # noqa: E402
 
-VERSION = "0.5.0"
+VERSION = "0.5.1"
 
 
 def local_inventory() -> bool:
@@ -205,6 +205,7 @@ def build_app(port: int = wbkit.HUB_PORT, *, data_dir: Path | None = None,
                             "available": available, "error": item.get("error", ""),
                             "version": item.get("version", ""), "legacy": item.get("legacy", False),
                             "launchable": available and bool(item.get("launch")), "stoppable": available and bool(stop),
+                            "permissions": list(item.get("permissions") or []),
                             "stop_type": stop.get("type", ""), "stop_confirm": stop.get("confirm", ""),
                             "allow_force": bool(stop.get("allow_force"))})
         items.sort(key=lambda a: (a["order"], a["name"]))
